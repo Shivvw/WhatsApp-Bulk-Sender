@@ -1,17 +1,17 @@
-import pandas as pd  # type: ignore
 import time
 import webbrowser
-import pyautogui  # type: ignore
-import pyperclip   # type: ignore
+import pyautogui  
+import pyperclip   
 import random
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from datetime import datetime
-import win32clipboard   # pyright: ignore[reportMissingModuleSource]
+import win32clipboard   
 from io import BytesIO
-from PIL import Image # type: ignore
+from PIL import Image 
 import os
 import re
+import csv # Replaced pandas with the built-in lightweight csv module
 
 # Fail-Safe: Slam mouse to top-left corner to kill script
 pyautogui.FAILSAFE = True
@@ -52,9 +52,10 @@ class WhatsAppSmartSenderUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Art Hub Creations - Smart Caption Sender")
-        self.root.geometry("450x620") # Slightly taller to fit the new buttons
+        self.root.geometry("450x620") 
         
         try:
+            # Note: This logo will only show on your computer unless you bundle it with PyInstaller!
             logo_img = tk.PhotoImage(file=r"D:\Programming\Python\arthub_logo.png")
             self.root.iconphoto(False, logo_img)
         except Exception as e:
@@ -147,14 +148,22 @@ class WhatsAppSmartSenderUI:
         if not messagebox.askyesno("Confirm", f"Ensure WhatsApp {platform_name} is ACTIVE.\n\nStart sending?"):
             return
 
+        # --- NEW LIGHTWEIGHT CSV READER ---
+        contacts = []
         try:
             self.update_status("Reading CSV file...")
-            df = pd.read_csv(self.csv_path, encoding='utf-8-sig', dtype=str).fillna('')
-            df.columns = df.columns.str.strip()
+            with open(self.csv_path, mode='r', encoding='utf-8-sig') as file:
+                csv_reader = csv.reader(file)
+                # Skip the header row
+                next(csv_reader, None) 
+                for row in csv_reader:
+                    if row and row[0].strip(): # Make sure the row isn't blank
+                        contacts.append(row[0].strip())
         except Exception as e:
             messagebox.showerror("Error", f"CSV Error: {e}")
             self.update_status("Error loading CSV.")
             return
+        # ----------------------------------
 
         global_message = self.txt_message.get("1.0", tk.END).strip()
         global_image = self.image_path
@@ -166,20 +175,12 @@ class WhatsAppSmartSenderUI:
         self.update_status("Starting in 3 seconds...")
         self.wait_and_update(3) 
 
-        for index, row in df.iterrows():
+        # --- UPDATED LOOP FOR LIST INSTEAD OF DATAFRAME ---
+        for index, raw_phone in enumerate(contacts):
             if not self.is_running:
                 self.log_status("PROCESS STOPPED BY USER.")
                 self.update_status("Stopped by user.")
                 break
-
-            phone_col = df.columns[0]
-            raw_phone = str(row[phone_col]).strip()
-            
-            if not raw_phone:
-                self.log_status(f"SKIPPED: Row {index + 2} - No phone number.")
-                self.update_status(f"Skipping Row {index + 2} (No Phone)")
-                self.wait_and_update(1) 
-                continue 
 
             # --- PHONE NUMBER CLEANING LOGIC ---
             clean_phone = re.sub(r'[^\d+]', '', raw_phone)
@@ -203,7 +204,7 @@ class WhatsAppSmartSenderUI:
                 
             webbrowser.open(url)
             
-            # 1. Randomize chat loading time (Web might take slightly longer, so adjust if needed)
+            # 1. Randomize chat loading time
             load_time = random.uniform(10, 16) if platform == "web" else random.uniform(8, 14)
             self.wait_and_update(load_time) 
             if not self.is_running: break
@@ -256,7 +257,7 @@ class WhatsAppSmartSenderUI:
             
             self.log_status(f"SUCCESS: {phone_number} via {platform_name}")
 
-            # 4. CRITICAL: Massive, randomized wait times between messages
+            # 4. Massive, randomized wait times between messages
             wait_time = random.uniform(35, 85) 
             self.update_status(f"Cooling down for {int(wait_time)} seconds...")
             self.wait_and_update(wait_time)
@@ -274,4 +275,3 @@ if __name__ == "__main__":
     root = tk.Tk()
     app = WhatsAppSmartSenderUI(root)
     root.mainloop()
-    
